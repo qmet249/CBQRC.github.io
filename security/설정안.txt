@@ -1,6 +1,6 @@
 충북양자연구센터 CSP / Referrer-Policy 설정안
 작성일: 2026-12-01 (Asia/Seoul)
-상태: 지도 페이지 2개 수정·Chrome 검증·GitHub Pages 운영 배포 완료. 사이트 전체 CSP/Referrer-Policy 응답 헤더는 미적용.
+상태: 2026-12-01 전체 HTML 13개에 CSP/Referrer 메타 정책 추가. HTTP 응답 헤더와 TLS 설정은 미변경. 배포·검증 기록은 9절 및 제출자료 참조.
 적용 대상: https://cbqrc.chungbuk.ac.kr
 
 1. 파일 사용
@@ -108,3 +108,13 @@ W3C Referrer Policy: https://www.w3.org/TR/referrer-policy/
 - 검증 시 수집된 콘솔 error/warn 항목 없음.
 - 이번 배포는 지도 iframe 요소의 정책 변경이다. 실제 응답에는 CSP와 Referrer-Policy 헤더가 아직 없으며 TLS 암호화 설정도 별도 조치 대상이다.
 - security/ 설정안 파일은 로컬 참고 자료로 유지했고 이 배포 커밋에는 포함하지 않았다.
+
+9. GitHub Pages 메타 정책 적용 (2026-12-01)
+- 대상: index.html과 home/members/history/news/media/contact의 한글·영문 페이지, 총 13개.
+- 모든 HTML의 charset 직후, 다른 자원 로딩 전에 CSP 및 Referrer 메타 태그를 추가했다.
+- 실제 메타 정책은 meta-policy.json에 기록했다. script-src/style-src는 self로 지정했다.
+- 메타에서 지원하지 않는 frame-ancestors는 제외했다. response-headers.json은 향후 서버 헤더 적용용 설정안으로 유지한다.
+- index.html의 기존 인라인 이동 스크립트는 SHA-256 해시로 허용하며 unsafe-inline/unsafe-eval은 허용하지 않는다.
+- 로컬 Chrome: 12개 본문 페이지 표시, index의 home 이동, 한영 지도·언어 전환, 한국어 뉴스 4개 목록 페이지, 미디어 썸네일을 확인했다.
+- 확인 범위 내 사이트 CSP 차단 오류 없음. Zotero 확장 프로그램의 연결 오류는 사이트 오류와 구분했다.
+- HTTP CSP/Referrer-Policy 헤더 누락 및 TLS/PFS 항목의 해소를 의미하지 않는다. 메타 조치 인정 여부와 잔여 항목은 정보화본부 재점검·협의 대상이다.
