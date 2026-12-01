@@ -1,0 +1,110 @@
+충북양자연구센터 CSP / Referrer-Policy 설정안
+작성일: 2026-12-01 (Asia/Seoul)
+상태: 지도 페이지 2개 수정·Chrome 검증·GitHub Pages 운영 배포 완료. 사이트 전체 CSP/Referrer-Policy 응답 헤더는 미적용.
+적용 대상: https://cbqrc.chungbuk.ac.kr
+
+1. 파일 사용
+response-headers.json은 서버나 프록시에 전달할 HTTP 응답 헤더 값이다.
+이 JSON을 GitHub 저장소에 추가하는 것만으로 헤더가 적용되지는 않는다.
+헤더를 제어할 수 있는 서버/프록시 환경을 정한 뒤 해당 환경의 설정 형식으로 옮긴다.
+CSP는 특히 모든 HTML 응답에 적용하며, 루트, 한/영 페이지, 오류 페이지도 확인한다.
+Referrer-Policy는 HTML과 CSS 등 응답에 일관되게 적용한다.
+이 설정안은 TLS 암호 스위트 문제를 해결하는 설정을 포함하지 않는다.
+
+2. 현재 소스에 맞춘 허용 범위
+- JavaScript와 CSS: HTTPS 운영 도메인만 허용.
+- 인라인 스크립트: index.html의 아래 코드 한 개만 해시로 허용.
+  코드: window.location.replace("home.html");
+  해시: sha256-Zsa/WXimB11MQYVC5eIpupb4IzpzNpL+kh75qcY+xtM=
+  코드를 바꾸면 공백까지 포함하여 해시를 다시 계산하거나 외부 스크립트로 분리한다.
+- 이미지: 같은 출처의 로고/인물/배경과 현재 코드가 사용하는 외부 이미지 출처 20개만 허용.
+- iframe: 현재 contact.html/contact-en.html에서 사용하는 Google 지도 출처만 허용.
+- 외부 뉴스/영상 페이지로 이동하는 일반 링크는 이미지·스크립트 허용 목록에 넣지 않는다.
+- 인라인 이벤트, 인라인 스타일, eval, 플러그인, 추가 통신, 폼 제출, 웹폰트,
+  직접 재생하는 영상/음성, worker, manifest는 현재 사용이 확인되지 않아 차단.
+- 다른 사이트가 이 홈페이지를 iframe 안에 표시하는 것을 차단(frame-ancestors 'none').
+  학교 포털 등에서 iframe 삽입이 필요한지는 적용 전에 확인한다.
+- 이 정책은 운영 도메인을 기준으로 작성했다. 로컬/별도 미리보기 주소는 별도 정책으로 테스트한다.
+- 외부 이미지의 리디렉션 목적지는 정적 소스만으로 확정할 수 없으므로 브라우저 검증이 필요하다.
+- 헤더 길이: CSP 912 bytes.
+
+3. 기존 Referrer 설정과 완료한 소스 수정
+기본 응답 헤더: Referrer-Policy: strict-origin-when-cross-origin
+같은 출처에는 경로/쿼리까지, 다른 HTTPS 출처에는 출처만 전달하고
+HTTPS에서 HTTP로 내려가는 요청에는 Referer를 보내지 않는 정책이다.
+개별 요소의 referrerpolicy는 문서 기본 정책보다 우선할 수 있다.
+따라서 contact.html 및 contact-en.html의 지도 iframe에 있는
+  referrerpolicy="no-referrer-when-downgrade"
+를
+  referrerpolicy="strict-origin-when-cross-origin"
+로 변경했다. 두 파일에서 해당 속성 한 곳씩만 수정했고 기존 줄바꿈 형식은 유지했다.
+scripts/core/site.js의 뉴스·미디어 이미지에는 이미 no-referrer가 있으므로 유지한다.
+외부 링크의 rel="noopener noreferrer"도 유지한다.
+
+4. 적용 전 검증 및 조치 완료 기준
+현재 완료: HTML 15개와 JavaScript/CSS의 자원 참조, 인라인 코드, Referrer 예외의 정적 분석.
+로컬 완료: contact.html/contact-en.html의 Referrer 속성 수정 및 아래 Chrome 검증.
+현재 미완료: 운영 서버의 실제 헤더 적용, 사이트 전체 브라우저 검증, 외부 뉴스 이미지 리디렉션 확인.
+먼저 테스트 환경에서 동일한 정책을 Content-Security-Policy-Report-Only로 전달하여
+브라우저 콘솔의 위반을 확인할 수 있다. 이 단계는 차단 정책 적용 완료가 아니다.
+수집 서버는 아직 정해지지 않았으므로 report-uri/report-to는 만들지 않았다.
+Report-Only에서는 브라우저 콘솔/개발자 도구를 직접 확인한다.
+검증 후 Content-Security-Policy로 강제 적용한다. Referrer-Policy에는 Report-Only 모드가 없다.
+확인 항목: 루트 이동, 한/영 전환, 메뉴, 뉴스 페이지 이동, 미디어 썸네일/대체 이미지,
+구성원 사진, 지도, 배경 이미지, 외부 링크.
+실제 GET 응답의 헤더와 브라우저 결과를 증빙으로 남긴 후 완료 여부를 판단한다.
+메타 태그는 HTTP 응답 헤더와 동일하지 않으며 frame-ancestors를 대신 적용할 수 없다.
+기존 CSP 헤더가 이미 있는 새 호스팅에 적용할 때는 중복 정책으로 기능이 막히지 않도록 확인한다.
+
+5. CSP 지시문
+  default-src 'none';
+  script-src https://cbqrc.chungbuk.ac.kr 'sha256-Zsa/WXimB11MQYVC5eIpupb4IzpzNpL+kh75qcY+xtM=';
+  script-src-attr 'none';
+  style-src https://cbqrc.chungbuk.ac.kr;
+  style-src-attr 'none';
+  img-src 'self' https://cdn.kyosu.net https://cdn.veritas-a.com https://dimg.donga.com https://i.ytimg.com https://image.newdaily.co.kr https://image.zdnet.co.kr https://img.etnews.com https://img.youtube.com https://img2.daumcdn.net https://img5.yna.co.kr https://img7.yna.co.kr https://img8.yna.co.kr https://media.datacenterdynamics.com https://physics.chungbuk.ac.kr https://tr.xza.kr https://www.cbiz.kr https://www.cctimes.kr https://www.cio.com https://www.inews365.com https://www.yonsei.ac.kr;
+  frame-src https://www.google.com;
+  frame-ancestors 'none';
+  object-src 'none';
+  base-uri 'none';
+  form-action 'none';
+  connect-src 'none';
+  font-src 'none';
+  media-src 'none';
+  worker-src 'none';
+  manifest-src 'none';
+
+6. 참고 기준
+W3C CSP Level 3 (초안): https://www.w3.org/TR/CSP3/
+W3C Referrer Policy: https://www.w3.org/TR/referrer-policy/
+
+7. 로컬 브라우저 검증 기록 (2026-12-01, Asia/Seoul)
+- 환경: 사용자의 Chrome, http://127.0.0.1:8765/ 로컬 미리보기.
+- 준비한 CSP를 Report-Only가 아닌 강제 응답 헤더로 전달했다.
+- script-src/style-src의 운영 도메인만 로컬 주소로 바꾸었으며 운영용 JSON은 변경하지 않았다.
+- Referrer-Policy: strict-origin-when-cross-origin 응답 헤더도 함께 전달했다.
+- 두 지도 페이지 모두 HTTP 200 및 수정된 iframe 속성 확인.
+- 한국어/영어 페이지에서 Google 지도의 실제 타일·위치 표시를 시각적으로 확인.
+- EN → 영어 페이지, KR → 한국어 페이지 전환 확인.
+- 영어 지도에서 카메라 컨트롤을 열고 확대·축소 조작 확인; 확대 후 상세 지도가 표시됨을 확인.
+- 한국어 상단 메뉴의 구성원 페이지 이동 및 문의 페이지 복귀 확인.
+- 검사 중 수집된 브라우저 콘솔 error/warn 항목 없음.
+- 검증 후 임시 브라우저 탭과 로컬 미리보기 서버 종료.
+- 검증 범위는 위 페이지와 동작에 한정하며 모든 페이지/외부 뉴스 이미지의 통과를 뜻하지 않는다.
+- 이 로컬 검증 시점에는 GitHub 커밋·푸시 및 운영 서버 배포 전이었다. 이후 배포 결과는 8절 참고.
+
+8. 지도 페이지 운영 배포 기록 (2026-12-01, Asia/Seoul)
+- 저장소: https://github.com/qmet249/CBQRC.github.io
+- 배포 브랜치: main
+- 커밋: bd9bd6534880d2958a75fd661154809fad92d1fc
+- 커밋 링크: https://github.com/qmet249/CBQRC.github.io/commit/bd9bd6534880d2958a75fd661154809fad92d1fc
+- 변경 파일: contact.html, contact-en.html (각 iframe referrerpolicy 한 곳).
+- GitHub Pages build / deploy 작업 모두 success.
+- 실행 링크: https://github.com/qmet249/CBQRC.github.io/actions/runs/46589164651
+- 실제 주소 https://cbqrc.chungbuk.ac.kr/contact.html 및 contact-en.html 모두 HTTP 200.
+- 두 응답 HTML은 줄바꿈 정규화 후 검증한 로컬 파일과 일치.
+- 실제 두 페이지에서 strict-origin-when-cross-origin 속성 확인, 이전 값 없음.
+- Chrome에서 한국어/영어 지도의 실제 타일·위치 표시, 한국어 메뉴 열기/닫기, 영어 전환 확인.
+- 검증 시 수집된 콘솔 error/warn 항목 없음.
+- 이번 배포는 지도 iframe 요소의 정책 변경이다. 실제 응답에는 CSP와 Referrer-Policy 헤더가 아직 없으며 TLS 암호화 설정도 별도 조치 대상이다.
+- security/ 설정안 파일은 로컬 참고 자료로 유지했고 이 배포 커밋에는 포함하지 않았다.
